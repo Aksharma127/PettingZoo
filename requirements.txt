@@ -1,0 +1,36 @@
+# ─────────────────────────────────────────────
+#  Multi-Agent Reinforcement Learning — deps
+# ─────────────────────────────────────────────
+
+# Core RL / environments
+pettingzoo==1.26.0
+mpe2==1.1.0             # MPE moved out of pettingzoo in v1.26
+gymnasium==0.29.0
+# supersuit — optional (env vectorization/stacking); requires MSVC on Windows to build.
+# Install separately if needed: pip install supersuit --no-build-isolation
+
+# Deep learning
+torch==2.2.0
+torchvision==0.17.0
+
+# Config management
+omegaconf==2.3.0
+
+# Logging & visualisation
+tensorboard==2.16.0
+matplotlib==3.8.0
+pandas==2.1.0
+numpy==1.26.0
+
+# Utilities
+tqdm==4.66.0
+rich==13.7.0          # pretty console output
+PyYAML==6.0.1
+
+# Testing
+pytest==8.0.0
+pytest-cov==5.0.0
+
+# Optional: Jupyter
+jupyter==1.0.0
+ipykernel==6.29.0
