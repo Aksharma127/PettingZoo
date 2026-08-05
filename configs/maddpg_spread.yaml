@@ -1,0 +1,63 @@
+# ──────────────────────────────────────────────────────
+#  configs/maddpg_spread.yaml
+#  MADDPG on simple_spread_v3 (cooperative navigation).
+#
+#  Algorithm: Multi-Agent Deep Deterministic Policy Gradient
+#  Key idea: Centralized Training, Decentralized Execution (CTDE)
+#   - Critic: trained with joint observations + joint actions (all agents)
+#   - Actor:  executes using only its own local observation
+#  This allows the critic to reason about the full joint state during
+#  training while keeping actors independent at test time.
+# ──────────────────────────────────────────────────────
+
+defaults:
+  - default
+
+env:
+  name: simple_spread_v3
+  max_cycles: 25
+  continuous_actions: true     # MADDPG uses continuous actions
+
+training:
+  num_episodes: 5000
+  eval_interval: 100
+  save_interval: 500
+  seed: 42
+  device: cpu
+
+# ── MADDPG-specific ────────────────────────────────────
+algorithm:
+  name: maddpg
+
+  # Replay buffer capacity
+  buffer_size: 100000
+  # Batch size sampled from buffer per update
+  batch_size: 1024
+  # Discount factor
+  gamma: 0.95
+  # Polyak (soft) target network update coefficient
+  tau: 0.01
+  # Actor learning rate
+  actor_lr: 1.0e-4
+  # Critic learning rate
+  critic_lr: 1.0e-3
+  # Ornstein-Uhlenbeck noise for exploration
+  ou_noise_theta: 0.15
+  ou_noise_sigma: 0.2
+  # Steps before training starts (fill buffer first)
+  warmup_steps: 1000
+  # How often to update networks (every N steps)
+  update_every: 100
+  # Number of update iterations per trigger
+  num_updates: 1
+
+network:
+  hidden_dim: 128
+  num_hidden_layers: 2
+  activation: relu
+
+logging:
+  log_dir: runs/maddpg_spread
+  use_tensorboard: true
+  use_csv: true
+  print_interval: 50

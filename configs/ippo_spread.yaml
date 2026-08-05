@@ -1,0 +1,61 @@
+# ──────────────────────────────────────────────────────
+#  configs/ippo_spread.yaml
+#  IPPO on simple_spread_v3 (cooperative navigation).
+#
+#  Algorithm: Independent PPO
+#  Each agent has its own actor-critic and trains independently.
+#  The environment is non-stationary from each agent's perspective
+#  because other agents' policies are also changing — this is the
+#  core challenge that CTDE methods (like MADDPG) address.
+# ──────────────────────────────────────────────────────
+
+defaults:
+  - default          # inherits configs/default.yaml
+
+env:
+  name: simple_spread_v3
+  max_cycles: 25
+  continuous_actions: false
+
+training:
+  num_episodes: 5000
+  eval_interval: 100
+  save_interval: 500
+  seed: 42
+  device: cpu
+
+# ── IPPO-specific ─────────────────────────────────────
+algorithm:
+  name: ippo
+
+  # PPO clipping
+  clip_eps: 0.2
+  # Entropy coefficient (encourages exploration)
+  entropy_coef: 0.01
+  # Value function loss coefficient
+  value_coef: 0.5
+  # Discount factor
+  gamma: 0.95
+  # GAE lambda (generalised advantage estimation)
+  gae_lambda: 0.95
+  # Rollout length before each update
+  rollout_len: 128
+  # Number of SGD epochs per update
+  num_epochs: 4
+  # Minibatch size
+  minibatch_size: 64
+  # Learning rate
+  lr: 3.0e-4
+  # Max gradient norm for clipping
+  max_grad_norm: 0.5
+
+network:
+  hidden_dim: 128
+  num_hidden_layers: 2
+  activation: relu
+
+logging:
+  log_dir: runs/ippo_spread
+  use_tensorboard: true
+  use_csv: true
+  print_interval: 50
