@@ -16,6 +16,9 @@ def make_agent(env: MARLEnvWrapper, cfg: DictConfig) -> BaseAgent:
     if name == "maddpg":
         from agents.maddpg_agent import MADDPGAgent
         return MADDPGAgent(env, cfg)
+    if name == "mappo":
+        from agents.mappo_agent import MAPPOAgent
+        return MAPPOAgent(env, cfg)
     raise ValueError(
-        f"Unknown algorithm {name!r}. Supported values: 'ippo', 'maddpg'."
+        f"Unknown algorithm {name!r}. Supported values: 'ippo', 'maddpg', 'mappo'."
     )

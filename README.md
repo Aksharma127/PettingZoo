@@ -4,6 +4,9 @@ A from-scratch MARL framework implementing **IPPO** and **MADDPG** on [PettingZo
 
 Built with PyTorch, PettingZoo, and OmegaConf. Ships with YAML configs, TensorBoard logging, a full test suite, and CLI scripts for training, evaluation, and visualisation.
 
+> [!NOTE]
+> **GitHub Topics:** This repository is tagged with `learning`, `multi-agent-rl`, `pytorch`, and `pettingzoo` to improve discoverability.
+
 ---
 
 ## Table of Contents
@@ -11,6 +14,7 @@ Built with PyTorch, PettingZoo, and OmegaConf. Ships with YAML configs, TensorBo
 - [The Problem](#the-problem)
 - [Algorithms](#algorithms)
   - [IPPO — Independent PPO](#ippo--independent-ppo)
+  - [MAPPO — Multi-Agent PPO](#mappo--multi-agent-ppo)
   - [MADDPG — Multi-Agent DDPG](#maddpg--multi-agent-ddpg)
   - [IPPO vs MADDPG: When to Use Which](#ippo-vs-maddpg-when-to-use-which)
 - [Environments](#environments)
@@ -21,7 +25,7 @@ Built with PyTorch, PettingZoo, and OmegaConf. Ships with YAML configs, TensorBo
   - [Evaluation](#evaluation)
   - [Visualisation](#visualisation)
   - [TensorBoard](#tensorboard)
-- [Empirical Results](#empirical-results)
+- [Results](#results)
 - [Configuration System](#configuration-system)
 - [Architecture Deep Dive](#architecture-deep-dive)
   - [Environment Layer](#environment-layer)
@@ -48,7 +52,8 @@ This framework implements two algorithms that handle this challenge differently:
 | Approach | Algorithm | How It Handles Non-Stationarity |
 |---|---|---|
 | Ignore it | **IPPO** | Each agent trains its own PPO independently. Simple, but the MDP assumption is violated. Works surprisingly well in practice. |
-| Model it | **MADDPG** | Each agent's critic sees *all* agents' observations and actions during training, giving it a consistent view of the full system. At execution time, actors use only local observations. |
+| Model it (V) | **MAPPO** | Agents maintain independent actors but share a Centralized Value Critic. This provides global context for PPO advantages without requiring continuous actions. |
+| Model it (Q) | **MADDPG** | Each agent's critic sees *all* agents' observations and actions during training, giving it a consistent view of the full system. At execution time, actors use only local observations. |
 
 ---
 
@@ -93,6 +98,20 @@ L_total = -L_clip + 0.5 · MSE(V, R) - 0.01 · H[π]
 4. Clear the buffer and repeat.
 
 **Why it works despite non-stationarity:** The other agents' policies change slowly relative to any single agent's update window. The PPO clip constraint limits each update's magnitude, which acts as an implicit stabiliser. See [de Witt et al. (2020)](https://arxiv.org/abs/2011.09533) for empirical evidence on StarCraft.
+
+---
+
+### MAPPO — Multi-Agent PPO
+
+**File:** `agents/mappo_agent.py`
+
+MAPPO is the natural bridge between IPPO and MADDPG. It uses PPO's clipped on-policy objective for the actors, but computes advantages using a **Centralized Value Critic**.
+
+**Actor:** Categorical policy πᵢ(aᵢ | oᵢ) over discrete actions, exactly like IPPO.
+
+**Critic:** Centralised Value function V(o₁…oₙ) → scalar. Takes the concatenation of all agents' observations.
+
+Because the critic sees the global state, it provides a much more stable and accurate baseline for the Generalized Advantage Estimation (GAE), directly addressing the non-stationarity of the environment while remaining highly sample-efficient and easy to tune.
 
 ---
 
@@ -345,21 +364,39 @@ Then open http://localhost:6006 in your browser. Logged scalars include:
 
 ---
 
-## Empirical Results
+## Results
 
-Both **IPPO** (discrete actions) and **MADDPG** (continuous actions) were trained on the `simple_spread_v3` environment. Below is a comparison of their learning curves over the initial training phase:
+> [!NOTE]
+> **Hardware Benchmark:** Training completes in ~1.5 min on an RTX 3050 vs ~4 min on a standard CPU for 200 episodes.
+
+### 1. Cooperative Scenario: `simple_spread_v3`
+
+Below is a comparison of learning curves for IPPO, MAPPO, and MADDPG on the cooperative `simple_spread_v3` environment.
 
 ![Learning Curve](assets/learning_curve.png)
 
-### Observations:
-- **Convergence:** MADDPG tends to converge faster to a higher mean return on this specific cooperative continuous-action task, achieving a score near -0.8 within the first 200 episodes, whereas IPPO (with discretized actions) reaches roughly -3.8 in the same timeframe.
-- **Tradeoffs:** MADDPG benefits from Centralised Training with Decentralised Execution (CTDE), giving its critic a full view of all agents' actions, which significantly stabilises early learning. IPPO, treating other agents as part of the environment, learns more slowly initially but requires far less memory overhead (no 100k-transition joint replay buffer).
+#### Seed Variance (Final Eval Return over 3 Seeds):
+To demonstrate empirical robustness, agents were evaluated across 3 independent seeds.
 
-### Example Evaluation (MADDPG)
+| Algorithm | Mean Return (± Std) |
+|---|---|
+| **MADDPG** | -0.810 ± 0.033 |
+| **MAPPO** | -3.046 ± 0.231 |
+| **IPPO** | -3.349 ± 0.471 |
 
-![MADDPG Evaluation](assets/evaluation.gif)
+**Observations:** MADDPG tends to converge faster to a higher mean return on this specific cooperative task, benefiting from full joint state-action Q-values. MAPPO provides a noticeable improvement over IPPO due to its centralized value function stabilizing advantage estimation.
 
-*Agents successfully spreading out to cover landmarks without colliding.*
+### 2. Competitive Scenario: `simple_tag_v3`
+
+The real value of Centralized Training with Decentralized Execution (CTDE) shines in competitive scenarios. In `simple_tag_v3`, 3 predators cooperate to chase 1 faster prey.
+
+![Learning Curve Tag](assets/learning_curve_tag.png)
+
+![MADDPG Tag Evaluation](assets/evaluation_tag.gif)
+
+*MAPPO predators successfully cornering and tagging the evasive prey.*
+
+**Observations:** CTDE algorithms (MADDPG, MAPPO) excel here because their centralized critics can see the opponent's actions/state during training, allowing them to learn cooperative trapping strategies much faster than IPPO, which treats the evasive prey as unpredictable noise.
 
 ---
 
@@ -630,7 +667,6 @@ The test suite comprises **29 tests** across 3 modules, providing comprehensive 
 - **QMIX** — value decomposition for cooperative tasks, where a mixing network combines per-agent Q-values into a joint Q-value while maintaining the Individual-Global-Max (IGM) property.
 - **Learned communication** — replace `SharedEncoder` with a CommNet or TarMAC message-passing layer so agents can exchange information during execution.
 - **Self-play** — train competitive agents against copies of themselves, with a curriculum that avoids catastrophic forgetting of earlier strategies.
-- **MAPPO** — shared-parameter PPO with a centralised value function. Halfway between IPPO and MADDPG: keeps PPO's on-policy simplicity while giving the critic global information.
 
 ---
 

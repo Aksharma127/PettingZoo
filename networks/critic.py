@@ -64,3 +64,25 @@ class CentralizedCritic(nn.Module):
 
     def forward(self, joint_obs: torch.Tensor, joint_actions: torch.Tensor) -> torch.Tensor:
         return self.net(torch.cat([joint_obs, joint_actions], dim=-1))
+
+
+class CentralizedVCritic(nn.Module):
+    """
+    MAPPO centralized value critic — V(o₁…oₙ) → scalar.
+    
+    Takes the concatenated observations of all agents and outputs a single value.
+    This provides a CTDE advantage for PPO without requiring continuous actions.
+    """
+
+    def __init__(self, joint_obs_dim: int, cfg: DictConfig) -> None:
+        super().__init__()
+        self.net = build_mlp(
+            joint_obs_dim, 1,
+            hidden_dim=cfg.network.hidden_dim,
+            n_layers=cfg.network.num_hidden_layers,
+            activation=cfg.network.activation,
+        )
+
+    def forward(self, joint_obs: torch.Tensor) -> torch.Tensor:
+        return self.net(joint_obs)
+

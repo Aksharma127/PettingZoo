@@ -70,6 +70,7 @@ def main() -> None:
 
         from agents.ippo_agent import IPPOAgent
         from agents.maddpg_agent import MADDPGAgent
+        from agents.mappo_agent import MAPPOAgent
         from envs.env_registry import make_env
         import importlib
 
@@ -90,6 +91,8 @@ def main() -> None:
         name = cfg.algorithm.name.lower()
         if name == "ippo":
             agent = IPPOAgent(env, cfg)
+        elif name == "mappo":
+            agent = MAPPOAgent(env, cfg)
         else:
             agent = MADDPGAgent(env, cfg)
 
