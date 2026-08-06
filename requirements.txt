@@ -5,7 +5,7 @@
 # Core RL / environments
 pettingzoo==1.26.0
 mpe2==1.1.0             # MPE moved out of pettingzoo in v1.26
-gymnasium==0.29.0
+gymnasium==1.0.0
 # supersuit — optional (env vectorization/stacking); requires MSVC on Windows to build.
 # Install separately if needed: pip install supersuit --no-build-isolation
 
