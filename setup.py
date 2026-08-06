@@ -10,7 +10,7 @@ setup(
     install_requires=[
         "pettingzoo>=1.26.0",
         "mpe2>=1.1.0",
-        "gymnasium>=0.29.0",
+        "gymnasium>=1.0.0",
         # supersuit is optional (requires MSVC on Windows) — install separately if needed
         "torch>=2.2.0",
         "omegaconf>=2.3.0",

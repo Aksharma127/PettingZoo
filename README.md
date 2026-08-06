@@ -622,7 +622,7 @@ The test suite covers:
 | `torch` | ≥ 2.2 | Neural networks, autograd, optimisation |
 | `pettingzoo` | ≥ 1.26 | Multi-agent environment API (AEC interface) |
 | `mpe2` | ≥ 1.1 | MPE environments (split out from PettingZoo in v1.26) |
-| `gymnasium` | ≥ 0.29 | Observation/action space types |
+| `gymnasium` | ≥ 1.0 | Observation/action space types |
 | `omegaconf` | ≥ 2.3 | YAML config loading, merging, CLI overrides |
 | `tensorboard` | ≥ 2.16 | Training metric visualisation |
 | `matplotlib` | ≥ 3.8 | Reward curve plotting |
