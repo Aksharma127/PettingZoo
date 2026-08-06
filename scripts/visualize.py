@@ -10,10 +10,10 @@ Usage:
       runs/maddpg_spread/metrics.csv
 
   # Render one episode (opens a window or saves frames)
-  python scripts/visualize.py \\
-      --config configs/ippo_spread.yaml \\
-      --checkpoint runs/ippo_spread/checkpoints/best \\
-      --render
+  python scripts/visualize.py \
+      --config configs/ippo_spread.yaml \
+      --checkpoint runs/ippo_spread/checkpoints/best \
+      --render [--save_gif path/to/save.gif]
 """
 from __future__ import annotations
 
@@ -47,6 +47,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--config",     default=None, help="Config path (for --render)")
     parser.add_argument("--checkpoint", default=None, help="Checkpoint dir (for --render)")
     parser.add_argument("--seed",       type=int, default=0, help="Episode seed for rendering")
+    parser.add_argument("--save_gif",   default=None, help="Save episode to this path as a gif")
 
     return parser.parse_args()
 
@@ -69,6 +70,7 @@ def main() -> None:
 
         from agents.ippo_agent import IPPOAgent
         from agents.maddpg_agent import MADDPGAgent
+        from agents.mappo_agent import MAPPOAgent
         from envs.env_registry import make_env
         import importlib
 
@@ -81,7 +83,7 @@ def main() -> None:
         raw_env = mod.env(
             max_cycles=cfg.env.max_cycles,
             continuous_actions=cfg.env.continuous_actions,
-            render_mode="human",
+            render_mode="rgb_array" if args.save_gif else "human",
         )
         from envs.env_wrapper import MARLEnvWrapper
         env = MARLEnvWrapper(raw_env)
@@ -89,12 +91,27 @@ def main() -> None:
         name = cfg.algorithm.name.lower()
         if name == "ippo":
             agent = IPPOAgent(env, cfg)
+        elif name == "mappo":
+            agent = MAPPOAgent(env, cfg)
         else:
             agent = MADDPGAgent(env, cfg)
 
         agent.load(Path(args.checkpoint))
         viz = Visualizer(env, agent)
-        viz.render_episode(seed=args.seed)
+        frames = viz.render_episode(seed=args.seed)
+
+        if args.save_gif and frames:
+            try:
+                from PIL import Image
+                imgs = [Image.fromarray(f) for f in frames]
+                imgs[0].save(
+                    args.save_gif,
+                    save_all=True, append_images=imgs[1:], optimize=False, duration=100, loop=0
+                )
+                print(f"Saved episode gif to {args.save_gif}")
+            except ImportError:
+                print("WARNING: Pillow (PIL) is required to save gifs. Install with `pip install Pillow`")
+
 
 
 if __name__ == "__main__":
