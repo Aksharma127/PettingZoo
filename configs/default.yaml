@@ -1,0 +1,32 @@
+# ──────────────────────────────────────────────────────
+#  configs/default.yaml
+#  Shared hyperparameters inherited by all experiment configs.
+#  Override any value in a specific config or from CLI.
+# ──────────────────────────────────────────────────────
+
+# ── Environment ────────────────────────────────────────
+env:
+  name: simple_spread_v3       # PettingZoo scenario name
+  max_cycles: 25               # Max steps per episode
+  continuous_actions: false    # Discrete action space
+
+# ── Training ───────────────────────────────────────────
+training:
+  num_episodes: 5000
+  eval_interval: 100           # Evaluate every N episodes
+  save_interval: 500           # Save checkpoint every N episodes
+  seed: 42
+  device: cpu                  # "cpu" | "cuda"
+
+# ── Networks ───────────────────────────────────────────
+network:
+  hidden_dim: 128
+  num_hidden_layers: 2
+  activation: relu             # "relu" | "tanh"
+
+# ── Logging ────────────────────────────────────────────
+logging:
+  log_dir: runs/
+  use_tensorboard: true
+  use_csv: true
+  print_interval: 50
