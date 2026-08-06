@@ -1,11 +1,11 @@
 # Multi-Agent Reinforcement Learning
 
-A from-scratch MARL framework implementing **IPPO** and **MADDPG** on [PettingZoo MPE](https://pettingzoo.farama.org/environments/mpe/) environments. The two algorithms represent opposite ends of the MARL design spectrum — independent learning vs. centralised training — and training them on the same tasks exposes the trade-offs in a way that reading papers alone cannot.
+[![Tests](https://github.com/Aksharma127/PettingZoo/actions/workflows/tests.yml/badge.svg)](https://github.com/Aksharma127/PettingZoo/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Built with PyTorch, PettingZoo, and OmegaConf. Ships with YAML configs, TensorBoard logging, a full test suite, and CLI scripts for training, evaluation, and visualisation.
+A from-scratch MARL framework implementing **IPPO**, **MAPPO**, and **MADDPG** on [PettingZoo MPE](https://pettingzoo.farama.org/environments/mpe/) environments. The three algorithms span the MARL design spectrum — independent learning, centralised-critic PPO, and centralised-critic off-policy learning — and training them on the same tasks exposes the trade-offs in a way that reading papers alone cannot.
 
-> [!NOTE]
-> **GitHub Topics:** This repository is tagged with `learning`, `multi-agent-rl`, `pytorch`, and `pettingzoo` to improve discoverability.
+Built with PyTorch, PettingZoo, and OmegaConf. Ships with YAML configs, TensorBoard logging, a 29-test suite running in CI on every push, and CLI scripts for training, evaluation, and visualisation.
 
 ---
 
@@ -16,7 +16,7 @@ Built with PyTorch, PettingZoo, and OmegaConf. Ships with YAML configs, TensorBo
   - [IPPO — Independent PPO](#ippo--independent-ppo)
   - [MAPPO — Multi-Agent PPO](#mappo--multi-agent-ppo)
   - [MADDPG — Multi-Agent DDPG](#maddpg--multi-agent-ddpg)
-  - [IPPO vs MADDPG: When to Use Which](#ippo-vs-maddpg-when-to-use-which)
+  - [IPPO vs MAPPO vs MADDPG: When to Use Which](#ippo-vs-mappo-vs-maddpg-when-to-use-which)
 - [Environments](#environments)
 - [Project Structure](#project-structure)
 - [Installation](#installation)
@@ -47,7 +47,7 @@ In single-agent RL, one agent interacts with a static environment. Multi-agent R
 
 This creates a fundamental challenge called **non-stationarity**. From any single agent's perspective, the environment appears to change over time — not because the environment rules changed, but because the other agents' policies are evolving during training. Standard RL algorithms assume a stationary MDP; violating that assumption can cause training to diverge.
 
-This framework implements two algorithms that handle this challenge differently:
+This framework implements three algorithms that handle this challenge differently:
 
 | Approach | Algorithm | How It Handles Non-Stationarity |
 |---|---|---|
@@ -160,17 +160,18 @@ The gradient flows through the critic: the actor adjusts its output to increase 
 
 ---
 
-### IPPO vs MADDPG: When to Use Which
+### IPPO vs MAPPO vs MADDPG: When to Use Which
 
-| Factor | IPPO | MADDPG |
-|---|---|---|
-| Action space | Discrete | Continuous |
-| Sample efficiency | Lower (on-policy, discards data) | Higher (off-policy, replays data) |
-| Scalability | Excellent — each agent is independent | Joint obs/action dims grow with N agents |
-| Implementation complexity | Low | Medium |
-| Cooperative tasks | Good | Good |
-| Competitive tasks | Fair | Better (critic sees opponent's actions) |
-| Memory footprint | Low (rollout buffers only) | Higher (100k-transition replay buffer) |
+| Factor | IPPO | MAPPO | MADDPG |
+|---|---|---|---|
+| Action space | Discrete | Discrete | Continuous |
+| Critic | Local, per-agent | Centralised (joint obs) | Centralised (joint obs + joint actions) |
+| Sample efficiency | Lower (on-policy, discards data) | Lower (on-policy, discards data) | Higher (off-policy, replays data) |
+| Scalability | Excellent — each agent is independent | Good — critic input grows with N agents | Joint obs/action dims grow with N agents |
+| Implementation complexity | Low | Low–Medium | Medium |
+| Cooperative tasks | Good | Better (shared value signal) | Good |
+| Competitive tasks | Fair | Good | Better (critic sees opponent's actions) |
+| Memory footprint | Low (rollout buffers only) | Low (rollout buffers only) | Higher (100k-transition replay buffer) |
 
 ---
 
@@ -195,6 +196,7 @@ Each agent observes only its own position, velocity, and relative positions to l
 ├── agents/
 │   ├── base_agent.py          Abstract interface — select_actions, update, save, load
 │   ├── ippo_agent.py          Independent PPO (per-agent actor-critic + rollout buffer)
+│   ├── mappo_agent.py         MAPPO (per-agent actor + shared centralised value critic)
 │   ├── maddpg_agent.py        MADDPG (centralised critics + joint replay buffer)
 │   ├── random_agent.py        Uniform-random baseline
 │   ├── factory.py             make_agent() — single entry point for agent construction
@@ -202,8 +204,8 @@ Each agent observes only its own position, velocity, and relative positions to l
 │
 ├── networks/
 │   ├── mlp.py                 build_mlp() — shared MLP constructor used by all networks
-│   ├── actor.py               Actor (deterministic, MADDPG) + StochasticActor (categorical, IPPO)
-│   ├── critic.py              VCritic (IPPO) + CentralizedCritic (MADDPG) + QCritic (extension)
+│   ├── actor.py               Actor (deterministic, MADDPG) + StochasticActor (categorical, IPPO/MAPPO)
+│   ├── critic.py              VCritic (IPPO) + CentralizedVCritic (MAPPO) + CentralizedCritic (MADDPG) + QCritic (extension)
 │   └── shared_encoder.py      Optional shared observation encoder (for parameter sharing / CommNet)
 │
 ├── envs/
@@ -211,7 +213,7 @@ Each agent observes only its own position, velocity, and relative positions to l
 │   └── env_registry.py        Environment name → constructor mapping + make_env()
 │
 ├── training/
-│   ├── buffer.py              RolloutBuffer (on-policy, IPPO) + ReplayBuffer (off-policy, MADDPG)
+│   ├── buffer.py              RolloutBuffer (on-policy, IPPO/MAPPO) + ReplayBuffer (off-policy, MADDPG)
 │   ├── runner.py              Algorithm-agnostic training loop with eval + checkpointing
 │   ├── logger.py              TensorBoard + CSV + rich console logging
 │   └── types.py               TypedDict definitions (RolloutBatch, EvalResult, LossDict)
@@ -223,7 +225,11 @@ Each agent observes only its own position, velocity, and relative positions to l
 ├── configs/
 │   ├── default.yaml           Base config (inherited by all experiments)
 │   ├── ippo_spread.yaml       IPPO hyperparameters for simple_spread_v3
-│   └── maddpg_spread.yaml     MADDPG hyperparameters for simple_spread_v3
+│   ├── ippo_tag.yaml          IPPO hyperparameters for simple_tag_v3
+│   ├── mappo_spread.yaml      MAPPO hyperparameters for simple_spread_v3
+│   ├── mappo_tag.yaml         MAPPO hyperparameters for simple_tag_v3
+│   ├── maddpg_spread.yaml     MADDPG hyperparameters for simple_spread_v3
+│   └── maddpg_tag.yaml        MADDPG hyperparameters for simple_tag_v3
 │
 ├── scripts/
 │   ├── train.py               CLI: train an agent from config
@@ -238,9 +244,17 @@ Each agent observes only its own position, velocity, and relative positions to l
 ├── notebooks/
 │   └── 01_exploration.ipynb   Interactive environment exploration
 │
-├── runs/                      Training outputs (checkpoints, logs, TensorBoard events)
+├── assets/                    Learning curves and evaluation GIFs referenced in Results
+├── .github/
+│   ├── workflows/tests.yml    CI — runs the full pytest suite on every push/PR
+│   └── PULL_REQUEST_TEMPLATE.md
+│
+├── runs/                      Training outputs (checkpoints, logs, TensorBoard events) — gitignored
 ├── requirements.txt
-└── setup.py
+├── setup.py
+├── CONTRIBUTING.md
+├── SECURITY.md
+└── LICENSE
 ```
 
 ---
@@ -249,8 +263,8 @@ Each agent observes only its own position, velocity, and relative positions to l
 
 ```bash
 # Clone and enter the project
-git clone <repo-url>
-cd Multi-Agent-Reinforcement-Learning
+git clone https://github.com/Aksharma127/PettingZoo.git
+cd PettingZoo
 
 # Create a virtual environment (recommended)
 python -m venv .venv
@@ -278,8 +292,14 @@ pip install supersuit --no-build-isolation
 # Train IPPO on cooperative navigation (5000 episodes, ~2 minutes)
 python scripts/train.py --config configs/ippo_spread.yaml
 
+# Train MAPPO on cooperative navigation
+python scripts/train.py --config configs/mappo_spread.yaml
+
 # Train MADDPG on cooperative navigation (5000 episodes, ~1.5 minutes)
 python scripts/train.py --config configs/maddpg_spread.yaml
+
+# Any algorithm also has a config for the competitive simple_tag_v3 scenario
+python scripts/train.py --config configs/mappo_tag.yaml
 ```
 
 Override any config value from the command line using OmegaConf dot-list syntax:
@@ -448,6 +468,25 @@ algorithm:
   max_grad_norm: 0.5         # gradient clipping
 ```
 
+### MAPPO-specific (`mappo_spread.yaml`)
+
+Same PPO hyperparameters as IPPO — the difference is entirely in the critic (`CentralizedVCritic` instead of `VCritic`), so no new algorithm-level knobs are introduced:
+
+```yaml
+algorithm:
+  name: mappo
+  clip_eps: 0.2
+  entropy_coef: 0.01
+  value_coef: 0.5
+  gamma: 0.95
+  gae_lambda: 0.95
+  rollout_len: 128
+  num_epochs: 4
+  minibatch_size: 64
+  lr: 3.0e-4
+  max_grad_norm: 0.5
+```
+
 ### MADDPG-specific (`maddpg_spread.yaml`)
 
 ```yaml
@@ -500,20 +539,21 @@ All neural networks (actors, critics, encoder) share the same underlying archite
 
 **`networks/actor.py`**
 
-Two actor types for the two algorithms:
+Two actor types cover all three algorithms:
 
 | Class | Algorithm | Output |
 |---|---|---|
-| `StochasticActor` | IPPO | Categorical distribution over discrete actions. Provides `get_action()` (sample + log-prob + entropy) and `evaluate_action()` (recompute log-prob for a previously taken action — needed for the importance-sampling ratio in PPO). |
+| `StochasticActor` | IPPO, MAPPO | Categorical distribution over discrete actions. Provides `get_action()` (sample + log-prob + entropy) and `evaluate_action()` (recompute log-prob for a previously taken action — needed for the importance-sampling ratio in PPO). |
 | `Actor` | MADDPG | Deterministic continuous action in [-1, 1] via tanh. |
 
 **`networks/critic.py`**
 
-Three critic types:
+Four critic types:
 
 | Class | Algorithm | Input | Output |
 |---|---|---|---|
 | `VCritic` | IPPO | Local obs oᵢ | Scalar V(oᵢ) — used as the GAE baseline |
+| `CentralizedVCritic` | MAPPO | Joint obs (all agents' observations concatenated) | Scalar V(o₁…oₙ) — CTDE baseline for PPO's GAE |
 | `CentralizedCritic` | MADDPG | Joint obs + joint actions (all agents concatenated) | Scalar Q(o, a) — the CTDE mechanism |
 | `QCritic` | Extension | Local obs oᵢ + action aᵢ | Scalar Q(oᵢ, aᵢ) — for SAC/TD3 |
 
@@ -627,6 +667,10 @@ The test suite comprises **29 tests** across 3 modules, providing comprehensive 
 | `test_buffer.py` | 10 tests | RolloutBuffer fill detection, GAE output shapes, clear/reset, `BufferFullError` on overflow. ReplayBuffer empty state, store increment, capacity wraparound, sample tensor types and shapes. |
 | `test_env_wrapper.py` | 8 tests | Registry listing, unknown env error, env creation, reset/step shapes, obs/act dim properties, full episode completion |
 
+All 29 tests run automatically in CI (`.github/workflows/tests.yml`) on every push and pull request — see the badge at the top of this README for current status.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines and [SECURITY.md](SECURITY.md) for the vulnerability reporting policy.
+
 ---
 
 ## Design Decisions
@@ -677,7 +721,7 @@ The test suite comprises **29 tests** across 3 modules, providing comprehensive 
 | `torch` | ≥ 2.2 | Neural networks, autograd, optimisation |
 | `pettingzoo` | ≥ 1.26 | Multi-agent environment API (AEC interface) |
 | `mpe2` | ≥ 1.1 | MPE environments (split out from PettingZoo in v1.26) |
-| `gymnasium` | ≥ 0.29 | Observation/action space types |
+| `gymnasium` | 1.0 | Observation/action space types |
 | `omegaconf` | ≥ 2.3 | YAML config loading, merging, CLI overrides |
 | `tensorboard` | ≥ 2.16 | Training metric visualisation |
 | `matplotlib` | ≥ 3.8 | Reward curve plotting |
